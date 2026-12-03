@@ -1,0 +1,26 @@
+[gd_resource type="NoiseTexture3D" format=3 uid="uid://c7pwo3xxjbxdt"]
+
+[sub_resource type="Gradient" id="Gradient_abml4"]
+interpolation_mode = 2
+offsets = PackedFloat32Array(0.30057803, 0.69942194)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_ghrff"]
+noise_type = 2
+seed = 12
+frequency = 0.0076
+fractal_type = 2
+fractal_octaves = 4
+cellular_distance_function = 3
+cellular_return_type = 6
+domain_warp_type = 2
+domain_warp_frequency = 0.07
+
+[resource]
+width = 256
+height = 128
+depth = 128
+noise = SubResource("FastNoiseLite_ghrff")
+color_ramp = SubResource("Gradient_abml4")
+seamless = true
+normalize = false
+seamless_blend_skirt = 1.0

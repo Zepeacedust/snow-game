@@ -1,0 +1,95 @@
+[gd_scene format=3 uid="uid://cb82l1428mcf5"]
+
+[ext_resource type="PackedScene" uid="uid://cspn34sa5rr4k" path="res://scenes/background.tscn" id="1_wtcfe"]
+[ext_resource type="Texture2D" uid="uid://caqd0qvcdgi0d" path="res://kenney_particle-pack/PNG (Transparent)/circle_05.png" id="2_0e48y"]
+[ext_resource type="Shader" uid="uid://b1muflmhbmsu3" path="res://Shaders/Background.gdshader" id="2_rj586"]
+[ext_resource type="Texture2D" uid="uid://cwhgv3unxdcp6" path="res://Shaders/background noise/cloud_noise.tres" id="3_4d7sh"]
+[ext_resource type="Texture2D" uid="uid://b8siv5e2u7wjg" path="res://Shaders/background noise/dither_noise.tres" id="4_ir8iy"]
+[ext_resource type="Texture2D" uid="uid://cd7pija4lesvq" path="res://Shaders/background noise/rift_noise.tres" id="5_hqns4"]
+[ext_resource type="Texture2D" uid="uid://h6meig4770p8" path="res://Shaders/background noise/star_cell_noise.tres" id="6_x0ka3"]
+[ext_resource type="Texture2D" uid="uid://3fjnov116rct" path="res://Shaders/background noise/star_noise.tres" id="7_0h7mo"]
+[ext_resource type="Shader" uid="uid://c2fjgadcjo0b2" path="res://levels/test_level.gdshader" id="8_rj586"]
+
+[sub_resource type="Gradient" id="Gradient_d2bti"]
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_0hol4"]
+gradient = SubResource("Gradient_d2bti")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_epypp"]
+shader = ExtResource("2_rj586")
+shader_parameter/clouds = ExtResource("3_4d7sh")
+shader_parameter/dither_areas = ExtResource("4_ir8iy")
+shader_parameter/rifts = ExtResource("5_hqns4")
+shader_parameter/stars = ExtResource("7_0h7mo")
+shader_parameter/star_cells = ExtResource("6_x0ka3")
+shader_parameter/color_ramp = SubResource("GradientTexture2D_0hol4")
+shader_parameter/steps = 8.0
+shader_parameter/edge_size = 0.01
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_b6rdv"]
+shader = ExtResource("8_rj586")
+shader_parameter/outline_width = 10.0
+shader_parameter/lower_limit = Vector2(4, -1.49)
+shader_parameter/upper_limit = Vector2(1.855, -2.62)
+shader_parameter/color = Color(1, 0.62600005, 0.32, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_hqns4"]
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_ir8iy"]
+noise = SubResource("FastNoiseLite_hqns4")
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_4d7sh"]
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_hqns4"]
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_4d7sh"]
+diffuse_texture = SubResource("NoiseTexture2D_ir8iy")
+normal_texture = SubResource("NoiseTexture2D_4d7sh")
+specular_texture = SubResource("NoiseTexture2D_hqns4")
+texture_repeat = 2
+
+[sub_resource type="OccluderPolygon2D" id="OccluderPolygon2D_qkm8e"]
+polygon = PackedVector2Array(624, 456, 384, 288, 264, 392, 208, 512, 448, 512)
+
+[node name="Node2D" type="Node2D" unique_id=1583814870]
+
+[node name="Polygon2D2" type="Polygon2D" parent="." unique_id=1265043371]
+visible = false
+color = Color(0.53, 0.53, 0.53, 0.25490198)
+polygon = PackedVector2Array(0, 0, 0, 648, 1160, 648, 1152, 168, 1152, 0, 584, 0)
+
+[node name="CanvasLayer" parent="." unique_id=994522193 instance=ExtResource("1_wtcfe")]
+visible = false
+
+[node name="CanvasModulate" type="CanvasModulate" parent="." unique_id=784229104]
+visible = false
+material = SubResource("ShaderMaterial_epypp")
+color = Color(0.47007585, 0.47007585, 0.47007585, 1)
+
+[node name="DirectionalLight2D" type="DirectionalLight2D" parent="." unique_id=176304454]
+visible = false
+blend_mode = 2
+shadow_enabled = true
+shadow_filter = 1
+shadow_filter_smooth = 1.0
+height = 1.0
+max_distance = 16384.0
+
+[node name="Polygon2D" type="Polygon2D" parent="." unique_id=214847743]
+texture_repeat = 2
+material = SubResource("ShaderMaterial_b6rdv")
+position = Vector2(-104, -40)
+texture = SubResource("CanvasTexture_4d7sh")
+polygon = PackedVector2Array(384, 288, 624, 456, 448, 512, 208, 512, 264, 392)
+uv = PackedVector2Array(384, 288, 624, 456, 448, 512, 208, 512, 264, 392)
+
+[node name="LightOccluder2D" type="LightOccluder2D" parent="Polygon2D" unique_id=1658686311]
+occluder = SubResource("OccluderPolygon2D_qkm8e")
+
+[node name="PointLight2D" type="PointLight2D" parent="." unique_id=964448948]
+visible = false
+position = Vector2(368, 480)
+scale = Vector2(1.234375, 1.234375)
+color = Color(1, 0, 0, 1)
+shadow_enabled = true
+texture = ExtResource("2_0e48y")

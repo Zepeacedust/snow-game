@@ -1,11 +1,9 @@
 extends TextureRect
-@export var cloud_noise : NoiseTexture2D
-@export var dither_noise : NoiseTexture2D
-@export var rift_noise : NoiseTexture2D
-@export var star_noise : NoiseTexture2D
-@export var star_cell_noise : NoiseTexture2D
+@export var cloud_colors : GradientTexture2D
+@export var cloud_noise : NoiseTexture3D
 
+var target_cloudy : float = 1
+var next_target : float = 1
 
-#func _process(delta: float) -> void:
-	#cloud_noise.noise.offset += Vector3(.01,0,0)
-	#rift_noise.noise.offset += Vector3(.02,.01,0)
+func _ready() -> void:
+	cloud_noise.noise.seed = randi_range(-10,10)

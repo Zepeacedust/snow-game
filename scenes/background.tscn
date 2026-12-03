@@ -1,13 +1,157 @@
 [gd_scene format=3 uid="uid://cspn34sa5rr4k"]
 
+[ext_resource type="NoiseTexture3D" uid="uid://c7pwo3xxjbxdt" path="res://Shaders/background noise/cloud_noise_3d.tres" id="1_1tmhi"]
 [ext_resource type="Shader" uid="uid://p2jys4cdtgwb" path="res://Shaders/Snow.gdshader" id="1_oabld"]
-[ext_resource type="Texture2D" uid="uid://cwhgv3unxdcp6" path="res://Shaders/background noise/cloud_noise.tres" id="2_bpugw"]
-[ext_resource type="Texture2D" uid="uid://b8siv5e2u7wjg" path="res://Shaders/background noise/dither_noise.tres" id="3_gjjrj"]
-[ext_resource type="Texture2D" uid="uid://cd7pija4lesvq" path="res://Shaders/background noise/rift_noise.tres" id="4_vvxqx"]
-[ext_resource type="Texture2D" uid="uid://h6meig4770p8" path="res://Shaders/background noise/star_cell_noise.tres" id="5_cdpnt"]
-[ext_resource type="Texture2D" uid="uid://3fjnov116rct" path="res://Shaders/background noise/star_noise.tres" id="6_8u6ia"]
-[ext_resource type="Texture2D" uid="uid://h6meig4770p8" path="res://Shaders/background noise/star_cell_noise.tres" id="2_jougr"]
+[ext_resource type="Texture2D" uid="uid://c1cluoogpe4x1" path="res://Shaders/background noise/cloud_colors.tres" id="2_1tmhi"]
 [ext_resource type="Texture2D" uid="uid://3fjnov116rct" path="res://Shaders/background noise/star_noise.tres" id="3_cbsqf"]
+[ext_resource type="Script" uid="uid://cqg3cu2vt132" path="res://scenes/background.gd" id="5_wax1t"]
+
+[sub_resource type="Shader" id="Shader_t3sok"]
+code = "
+shader_type canvas_item;
+uniform sampler3D clouds:source_color;
+uniform sampler2D dither_areas:source_color;
+uniform sampler2D stars:source_color;
+uniform sampler2D star_cells:source_color;
+
+
+uniform sampler2D color_ramp:source_color;
+
+
+uniform float steps = 8;
+uniform float edge_size:hint_range(0,1.) = .01;
+uniform float cloud_speed = .01;
+uniform float morph_speed = 1.0;
+
+
+// these dithering and decimate functions were likely pulled from lygia, if I remember correctly. Been floating around in my shader files for a while.
+#define DITHER_BAYER_PRECISION 2
+vec3 decimate(vec3 v, float p){ return floor(v*p)/p; }
+float ditherBayer(const in vec2 xy) {
+    float kern[64];
+    kern[ 0] = 0.000; kern[ 1] = 0.500; kern[ 2] = 0.124; kern[ 3] = 0.624; kern[ 4] = 0.028; kern[ 5] = 0.532; kern[ 6] = 0.156; kern[ 7] = 0.656;
+    kern[ 8] = 0.752; kern[ 9] = 0.248; kern[10] = 0.876; kern[11] = 0.376; kern[12] = 0.784; kern[13] = 0.280; kern[14] = 0.908; kern[15] = 0.404;
+    kern[16] = 0.188; kern[17] = 0.688; kern[18] = 0.060; kern[19] = 0.564; kern[20] = 0.216; kern[21] = 0.720; kern[22] = 0.092; kern[23] = 0.596;
+    kern[24] = 0.940; kern[25] = 0.436; kern[26] = 0.812; kern[27] = 0.312; kern[28] = 0.972; kern[29] = 0.468; kern[30] = 0.844; kern[31] = 0.344;
+    kern[32] = 0.044; kern[33] = 0.548; kern[34] = 0.172; kern[35] = 0.672; kern[36] = 0.012; kern[37] = 0.516; kern[38] = 0.140; kern[39] = 0.640;
+    kern[40] = 0.800; kern[41] = 0.296; kern[42] = 0.924; kern[43] = 0.420; kern[44] = 0.768; kern[45] = 0.264; kern[46] = 0.892; kern[47] = 0.392;
+    kern[48] = 0.232; kern[49] = 0.736; kern[50] = 0.108; kern[51] = 0.608; kern[52] = 0.200; kern[53] = 0.704; kern[54] = 0.076; kern[55] = 0.580;
+    kern[56] = 0.988; kern[57] = 0.484; kern[58] = 0.860; kern[59] = 0.360; kern[60] = 0.956; kern[61] = 0.452; kern[62] = 0.828; kern[63] = 0.328;
+    int index = int(mod(xy.x, 8.0)) + (int(mod(xy.y, 8.0)) * 8);
+    return kern[index];
+}
+vec3 ditherBayer(vec3 color, const in vec2 xy, const int pres) {
+    float d = float(pres);
+    vec3 decimated = decimate(color, d);
+    vec3 diff = (color - decimated) * d;
+    vec3 ditherPattern = vec3(ditherBayer(xy));
+    return decimate(color + (step(ditherPattern, diff) / d), d);
+}
+float ditherBayer(const in float val, const in vec2 xy) { return ditherBayer(vec3(val), xy, DITHER_BAYER_PRECISION).r; }
+
+float get_star(in vec2 uv){
+
+	float star_flare = texture(stars, uv).r;
+	float star_cell = texture(star_cells, uv).r;
+	star_flare = star_flare * clamp(sin((TIME/25.+star_cell*PI*2.))*100.-99., star_cell*.005, 1);
+
+	return star_flare;
+}
+
+float rand(vec2 co){
+    return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
+}
+
+void fragment() {
+	// Called for every pixel the material is visible on.
+	// 1. Planning + 2. Cloud up
+	// A cellular noise can make some convincing cloud shapes.
+	vec3 cloud_uv = vec3(UV.x + TIME * cloud_speed, UV.y +TIME * cloud_speed, abs(mod(TIME * morph_speed, 1.)));
+	cloud_uv = abs(mod(cloud_uv, 1.));
+	vec3 cloud = texture(clouds, cloud_uv).rgb;
+	//vec3 cloud = texture(clouds, UV).rgb;
+	
+	// 3. Dither, 4. Layers
+	// figure out the edges, by first doing a bit of posterization
+	vec3 edges = decimate(cloud+edge_size, steps);
+	cloud = decimate(cloud, steps);
+	
+
+	// mask out an area to dither 
+	vec3 dither_area = texture(dither_areas, UV).rgb;
+	float dither_value = ditherBayer(dither_area.r, FRAGCOORD.xy);
+	// multiply the dither area with the edges,
+	float should_dither = clamp(sign(edges.r-cloud.r),0,1);
+	should_dither *= dither_value;
+	
+	
+	//// 5. Rift!
+	//vec2 rift_uv = UV - vec2(TIME * rift_speed, TIME * rift_speed *(-.2));
+	//rift_uv = 1. - abs(1. - mod(rift_uv, 1.));
+	//vec3 rift = texture(rifts, rift_uv).rgb;
+	//float rift_mask = decimate(rift, 2).r;
+	//float rift_edge = step(.5, rift_mask) - rift_mask;
+	//rift_mask = step(.6,rift_mask);
+	//cloud.r = max(0, cloud.r-rift_mask);
+	//cloud.r = mix(cloud.r, cloud.r * 3., rift_edge);
+	// Apply the dithering to our cloud effect!
+	cloud = mix(cloud, vec3(cloud.r+1./steps), should_dither);
+	float star = get_star(UV);
+	cloud = mix(texture(color_ramp, vec2(cloud.r, 0)).rgb, vec3(1.), smoothstep(.5,1., star));
+	
+	COLOR.rgb = cloud.rgb;
+}"
+
+[sub_resource type="Gradient" id="Gradient_wisxt"]
+colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_abml4"]
+gradient = SubResource("Gradient_wisxt")
+fill = 1
+fill_to = Vector2(0.5, 0.5)
+metadata/_snap_enabled = true
+
+[sub_resource type="Gradient" id="Gradient_abml4"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_wax1t"]
+noise_type = 2
+seed = 2
+frequency = 0.005
+fractal_type = 0
+fractal_octaves = 2
+fractal_lacunarity = 1.0
+fractal_gain = -0.39
+cellular_distance_function = 2
+cellular_return_type = 0
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_1tmhi"]
+width = 2048
+height = 1080
+noise = SubResource("FastNoiseLite_wax1t")
+color_ramp = SubResource("Gradient_abml4")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_t3sok"]
+shader = SubResource("Shader_t3sok")
+shader_parameter/clouds = ExtResource("1_1tmhi")
+shader_parameter/dither_areas = SubResource("GradientTexture2D_abml4")
+shader_parameter/stars = ExtResource("3_cbsqf")
+shader_parameter/star_cells = SubResource("NoiseTexture2D_1tmhi")
+shader_parameter/color_ramp = ExtResource("2_1tmhi")
+shader_parameter/steps = 8.0
+shader_parameter/edge_size = 1.0
+shader_parameter/cloud_speed = 0.008
+shader_parameter/morph_speed = 0.005
+
+[sub_resource type="Gradient" id="Gradient_1tmhi"]
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_v6w8x"]
+gradient = SubResource("Gradient_1tmhi")
+width = 1280
+height = 720
+
+[sub_resource type="CanvasTexture" id="CanvasTexture_wwnrq"]
+diffuse_texture = SubResource("GradientTexture2D_v6w8x")
+texture_repeat = 2
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_okqkh"]
 shader = ExtResource("1_oabld")
@@ -43,166 +187,41 @@ seamless = true
 normalize = false
 seamless_blend_skirt = 1.0
 
-[sub_resource type="Shader" id="Shader_t3sok"]
-code = "
-shader_type canvas_item;
-uniform sampler2D clouds:source_color;
-uniform sampler2D dither_areas:source_color;
-uniform sampler2D rifts:source_color;
-uniform sampler2D stars:source_color;
-uniform sampler2D star_cells:source_color;
-uniform sampler2D color_ramp:source_color;
-uniform float steps = 8;
-uniform float edge_size:hint_range(0,1.) = .01;
-uniform float speed = 1;
-uniform float cloud_speed = 0.1;
-
-
-// these dithering and decimate functions were likely pulled from lygia, if I remember correctly. Been floating around in my shader files for a while.
-#define DITHER_BAYER_PRECISION 2
-vec3 decimate(vec3 v, float p){ return floor(v*p)/p; }
-float ditherBayer(const in vec2 xy) {
-    float kern[64];
-    kern[ 0] = 0.000; kern[ 1] = 0.500; kern[ 2] = 0.124; kern[ 3] = 0.624; kern[ 4] = 0.028; kern[ 5] = 0.532; kern[ 6] = 0.156; kern[ 7] = 0.656;
-    kern[ 8] = 0.752; kern[ 9] = 0.248; kern[10] = 0.876; kern[11] = 0.376; kern[12] = 0.784; kern[13] = 0.280; kern[14] = 0.908; kern[15] = 0.404;
-    kern[16] = 0.188; kern[17] = 0.688; kern[18] = 0.060; kern[19] = 0.564; kern[20] = 0.216; kern[21] = 0.720; kern[22] = 0.092; kern[23] = 0.596;
-    kern[24] = 0.940; kern[25] = 0.436; kern[26] = 0.812; kern[27] = 0.312; kern[28] = 0.972; kern[29] = 0.468; kern[30] = 0.844; kern[31] = 0.344;
-    kern[32] = 0.044; kern[33] = 0.548; kern[34] = 0.172; kern[35] = 0.672; kern[36] = 0.012; kern[37] = 0.516; kern[38] = 0.140; kern[39] = 0.640;
-    kern[40] = 0.800; kern[41] = 0.296; kern[42] = 0.924; kern[43] = 0.420; kern[44] = 0.768; kern[45] = 0.264; kern[46] = 0.892; kern[47] = 0.392;
-    kern[48] = 0.232; kern[49] = 0.736; kern[50] = 0.108; kern[51] = 0.608; kern[52] = 0.200; kern[53] = 0.704; kern[54] = 0.076; kern[55] = 0.580;
-    kern[56] = 0.988; kern[57] = 0.484; kern[58] = 0.860; kern[59] = 0.360; kern[60] = 0.956; kern[61] = 0.452; kern[62] = 0.828; kern[63] = 0.328;
-    int index = int(mod(xy.x, 8.0)) + (int(mod(xy.y, 8.0)) * 8);
-    return kern[index];
-}
-vec3 ditherBayer(vec3 color, const in vec2 xy, const int pres) {
-    float d = float(pres);
-    vec3 decimated = decimate(color, d);
-    vec3 diff = (color - decimated) * d;
-    vec3 ditherPattern = vec3(ditherBayer(xy));
-    return decimate(color + (step(ditherPattern, diff) / d), d);
-}
-float ditherBayer(const in float val, const in vec2 xy) { return ditherBayer(vec3(val), xy, DITHER_BAYER_PRECISION).r; }
-
-float get_star(in vec2 uv){
-
-	float star_flare = texture(stars, uv).r;
-	float star_cell = texture(star_cells, uv).r;
-	star_flare = star_flare * clamp(sin((TIME/10.+star_cell*PI*2.))*100.-99., star_cell*.005, 1);
-
-	return star_flare;
-}
-
-float rand(vec2 co){
-    return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);
-}
-
-void fragment() {
-	// Called for every pixel the material is visible on.
-	// 1. Planning + 2. Cloud up
-	// A cellular noise can make some convincing cloud shapes.
-	//vec2 cloud_uv = UV + vec2(TIME * cloud_speed/speed, 0.);
-	//cloud_uv = 1. - abs(1. - mod(cloud_uv, 2.));
-	//vec3 cloud = texture(clouds, cloud_uv).rgb;
-	vec3 cloud = texture(clouds, UV).rgb;
-	
-	// 3. Dither, 4. Layers
-	// figure out the edges, by first doing a bit of posterization
-	vec3 edges = decimate(cloud+edge_size, steps);
-	cloud = decimate(cloud, steps);
-	
-
-	// mask out an area to dither
-	vec3 dither_area = texture(dither_areas, UV).rgb;
-	float dither_value = ditherBayer(dither_area.r, FRAGCOORD.xy);
-	// multiply the dither area with the edges,
-	float should_dither = clamp(sign(edges.r-cloud.r),0,1);
-	should_dither *= dither_value;
-	
-	
-	// 5. Rift!
-	vec2 rift_uv = UV - vec2(TIME * cloud_speed, 0.);
-	rift_uv = 1. - abs(1. - mod(rift_uv, 2.));
-	vec3 rift = texture(rifts, rift_uv).rgb;
-	float rift_mask = decimate(rift, 2).r;
-	float rift_edge = step(.5, rift_mask) - rift_mask;
-	rift_mask = step(.6,rift_mask);
-	cloud.r = max(0, cloud.r-rift_mask);
-	cloud.r = mix(cloud.r, cloud.r * 3., rift_edge);
-	// Apply the dithering to our cloud effect!
-	cloud = mix(cloud, vec3(cloud.r+1./steps), should_dither);
-	float star = get_star(UV);
-	cloud = mix(texture(color_ramp, vec2(cloud.r, 0)).rgb, vec3(1.), smoothstep(.5,1., star));
-	
-	COLOR.rgb = cloud.rgb;
-}"
-
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_trhe4"]
-noise_type = 2
-seed = -10
-frequency = 0.0057
-fractal_type = 2
-fractal_octaves = 2
-cellular_distance_function = 3
-cellular_return_type = 3
-domain_warp_enabled = true
-domain_warp_type = 2
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_bkp1e"]
-noise = SubResource("FastNoiseLite_trhe4")
-
-[sub_resource type="Gradient" id="Gradient_wisxt"]
-interpolation_mode = 2
-offsets = PackedFloat32Array(0, 0.25, 0.5, 1)
-colors = PackedColorArray(0.06666667, 0, 0.10980392, 1, 0.16078432, 0, 0.14509805, 1, 0.20784314, 0.003921569, 0.17254902, 1, 0.30980393, 0.003921569, 0.2784314, 1)
-metadata/_snap_enabled = true
-metadata/_snap_count = 8
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_2n73o"]
-gradient = SubResource("Gradient_wisxt")
-
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_mdvpl"]
-frequency = 0.0001
-fractal_octaves = 10
-cellular_distance_function = 2
-cellular_return_type = 5
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_y0upk"]
-noise = SubResource("FastNoiseLite_mdvpl")
-
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_xa8sc"]
-noise_type = 2
-frequency = 0.0019
-fractal_type = 3
-cellular_distance_function = 3
-cellular_return_type = 6
-domain_warp_enabled = true
-domain_warp_type = 2
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_jougr"]
-noise = SubResource("FastNoiseLite_xa8sc")
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_t3sok"]
-shader = SubResource("Shader_t3sok")
-shader_parameter/clouds = ExtResource("2_bpugw")
-shader_parameter/dither_areas = ExtResource("3_gjjrj")
-shader_parameter/rifts = ExtResource("4_vvxqx")
-shader_parameter/stars = ExtResource("6_8u6ia")
-shader_parameter/star_cells = ExtResource("5_cdpnt")
-shader_parameter/color_ramp = SubResource("GradientTexture2D_2n73o")
-shader_parameter/steps = 10.18
-shader_parameter/edge_size = 1.0
-shader_parameter/speed = 6.89
-shader_parameter/cloud_speed = 0.01
-
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_t3sok"]
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_lh6rn"]
-noise = SubResource("FastNoiseLite_t3sok")
-
-[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_b6rdv"]
+[sub_resource type="Environment" id="Environment_b6rdv"]
+background_mode = 3
+glow_enabled = true
+glow_normalized = true
+fog_enabled = true
+fog_height = 23.15
+fog_height_density = 4.8432
+fog_depth_curve = 0.933033
+fog_depth_begin = 1582.5
+fog_depth_end = 1906.5
+adjustment_enabled = true
 
 [node name="CanvasLayer" type="CanvasLayer" unique_id=994522193]
 layer = -6
+
+[node name="Background" type="TextureRect" parent="." unique_id=1784938677]
+self_modulate = Color(1, 1, 1, 0.5411765)
+z_index = -6
+texture_repeat = 2
+material = SubResource("ShaderMaterial_t3sok")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -64.0
+offset_top = -36.0
+offset_right = 64.0
+offset_bottom = 36.0
+grow_horizontal = 2
+grow_vertical = 2
+offset_transform_enabled = true
+offset_transform_scale = Vector2(2, 1)
+texture = SubResource("CanvasTexture_wwnrq")
+script = ExtResource("5_wax1t")
+cloud_colors = ExtResource("2_1tmhi")
+cloud_noise = ExtResource("1_1tmhi")
 
 [node name="Snow" type="TextureRect" parent="." unique_id=1984813621]
 material = SubResource("ShaderMaterial_okqkh")
@@ -212,28 +231,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 texture = SubResource("NoiseTexture2D_trhe4")
-expand_mode = 1
-stretch_mode = 1
 
-[node name="Background" type="TextureRect" parent="." unique_id=1784938677]
-self_modulate = Color(1, 1, 1, 0.5411765)
-z_index = -6
-texture_repeat = 3
-material = SubResource("ShaderMaterial_t3sok")
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = SubResource("NoiseTexture2D_lh6rn")
-
-[node name="TextureRect" type="TextureRect" parent="." unique_id=1994900059]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-texture = SubResource("NoiseTexture2D_b6rdv")
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=148768706]
+environment = SubResource("Environment_b6rdv")

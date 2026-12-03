@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://b677fjk4rlkb8" path="res://audio_stream_player_2d.gd" id="2_1bvp3"]
 [ext_resource type="PackedScene" uid="uid://cbumrip3x380f" path="res://level_select.tscn" id="2_h2yge"]
 [ext_resource type="AudioStream" uid="uid://qu3ebrmi3css" path="res://Icy_beat_final.mp3" id="3_h2yge"]
+[ext_resource type="PackedScene" uid="uid://cspn34sa5rr4k" path="res://scenes/background.tscn" id="5_lquwl"]
 
 [node name="Root" type="Node2D" unique_id=601457610]
 
@@ -16,3 +17,5 @@ script = ExtResource("2_1bvp3")
 
 [node name="Level Select" parent="." unique_id=146264912 instance=ExtResource("2_h2yge")]
 visible = false
+
+[node name="CanvasLayer" parent="." unique_id=994522193 instance=ExtResource("5_lquwl")]

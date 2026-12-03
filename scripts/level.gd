@@ -3,8 +3,14 @@ class_name Level extends Node2D
 var level_complete_screen : PackedScene = preload("res://level_clear_screen.tscn")
 
 @export var level_name : String
-
+@export var snowflakes_atlas : Array[Vector3i] = [Vector3i(0,0,0),Vector3i(1,0,0),Vector3i(1,0,0)]
 @export var collectables : Array[Sprite2D]
+
+@export_group("Targets")
+@export var any_percent_base_time : float
+@export var any_percent_great_time : float
+@export var full_percent_base_time : float
+@export var full_percent_great_time : float
 
 var camera : Camera2D
 var time : float = 0.0

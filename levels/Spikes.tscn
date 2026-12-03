@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" uid="uid://du7lauir4ku3a" path="res://snowflakes.tres" id="7_8tfya"]
 [ext_resource type="PackedScene" uid="uid://ckf0m4a171j81" path="res://level objects/collectable.tscn" id="8_liigv"]
 [ext_resource type="Texture2D" uid="uid://1dc154we0kj2" path="res://snowflakes.png" id="9_pwxds"]
+[ext_resource type="TileSet" uid="uid://c1lytcfcvo2d" path="res://snowflake_tiles.tres" id="10_ejt31"]
 
 [sub_resource type="Shader" id="Shader_4n8tn"]
 code = "shader_type canvas_item;
@@ -289,3 +290,7 @@ holder = NodePath("../SnowflakeDisplay/Sprite2D2")
 position = Vector2(6060, 323)
 texture = SubResource("AtlasTexture_wkb0e")
 holder = NodePath("../SnowflakeDisplay/Sprite2D3")
+
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1970783682]
+tile_map_data = PackedByteArray(0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0)
+tile_set = ExtResource("10_ejt31")

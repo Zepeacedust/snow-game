@@ -1,6 +1,7 @@
 extends Polygon2D
 
 @export var colision_shape :CollisionPolygon2D
+@export var lighting : LightOccluder2D
 @export var visual_layers : Array[Polygon2D]
 @export var outline : Line2D
 @export var snow_enabled := false
@@ -15,6 +16,7 @@ func _ready() -> void:
 		layer.color = color
 		layer.polygon = polygon
 		layer.uv = uv
+	lighting.occluder.polygon = polygon
 	outline.points = polygon
 	outline.default_color = color
 	if snow_enabled:

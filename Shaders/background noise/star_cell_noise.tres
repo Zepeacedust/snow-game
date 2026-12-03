@@ -3,9 +3,11 @@
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_v2r1b"]
 noise_type = 2
 seed = 2
-frequency = 0.05
 fractal_type = 0
 cellular_return_type = 0
 
 [resource]
+width = 2048
+height = 1080
+generate_mipmaps = false
 noise = SubResource("FastNoiseLite_v2r1b")

@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 SignalHub="*uid://bxp60reiwfmcy"
+LevelTracker="*uid://b2u06a6dd60"
 
 [display]
 
@@ -95,6 +96,6 @@ reset={
 [rendering]
 
 rendering_device/driver.windows="d3d12"
-renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+lights_and_shadows/use_physical_light_units=true
 viewport/hdr_2d=true
